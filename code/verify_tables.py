@@ -53,7 +53,8 @@ def table1():
 
 def table2():
     rows = load('exp2_v6_runs.csv')
-    print('\n=== Table II: Algorithm 2 vs R3SRKF (alpha=4, mean +- sd over 10 seeds) ===')
+    print('\n=== Table II: Algorithm 2 vs R3SRKF (alpha=4, mean +- sd over 10 seeds; '
+          'publication-time evaluation 111--200 s) ===')
     print(f"{'Noise':<8}{'method':<9}{'STD_off(us)':>16}{'MSE_off(us^2)':>17}"
           f"{'STD_sk(us/s)':>17}{'MSE_sk':>12}")
     for kind in NOISES:
@@ -71,7 +72,8 @@ def table2():
 
 def table3():
     rows = load('exp2_v6_runs.csv')
-    print('\n=== Table III: sensitivity to the bound scale alpha (mean over 10 seeds) ===')
+    print('\n=== Table III: sensitivity to the bound scale alpha (mean over 10 seeds; '
+          'publication-time evaluation 111--200 s) ===')
     print(f"{'Noise':<8}{'alpha':>6}{'MSE_off(us^2)':>15}{'C_joint(%)':>12}"
           f"{'outage':>8}{'tr(WP)(us^2)':>14}")
     for kind in NOISES:
@@ -83,6 +85,9 @@ def table3():
             print(f'{LABEL[kind]:<8}{a:>6}{g("smf_mse_offset")*1e12:>15.3f}'
                   f'{g("c_joint"):>12.1f}{g("max_outage"):>8.1f}'
                   f'{g("trace_mean")*1e12:>14.2f}')
+    a4 = [r for r in rows if r['alpha'] == '4']
+    print(f'max over the ten realizations of the mean outage at alpha=4: '
+          f'{max(float(r["max_outage"]) for r in a4):.0f}')
 
 
 if __name__ == '__main__':

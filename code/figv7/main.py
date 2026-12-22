@@ -1,5 +1,4 @@
 import run_kf
-import run_smf
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.stats import gaussian_kde
@@ -110,90 +109,51 @@ def _save_legend_strip(axes, filename, ref_width=None, fontsize=None):
 
 
 def main():
-    # 仿真时长与展示窗口（默认沿用原设置 500 s / 300-400 s，可用环境变量覆盖）
-    duration = int(float(os.environ.get('DURATION', 500)))
-    t_start = float(os.environ.get('T_START', 300))
-    t_end = float(os.environ.get('T_END', 400))
-    # SMF 的数值设置（可用环境变量覆盖，默认即论文采用的设置）
-    smf_kw = dict(
-        state_scale=float(os.environ.get('SMF_STATE_SCALE', 1e6)),
-        center_offset=os.environ.get('SMF_CENTER', '1') == '1',
-        p0_mode=os.environ.get('SMF_P0', 'obs'),
-        u_scale=float(os.environ.get('SMF_U_SCALE', 1.0)),
-        r_scale=float(os.environ.get('SMF_R_SCALE', 1.0)),
-    )
+    # V8: common-publication-time evaluation.  The observation of a second
+    # refers to t_k (the minimum-RTT packet) and is published at
+    # t_pub = floor(t_k) + 1.  The SMF state at t_k is propagated to t_pub;
+    # the baseline is read at the last packet before t_pub.  This is the same
+    # protocol as Table II of the manuscript.
+    duration = int(float(os.environ.get('DURATION', 200)))
+    t_start = float(os.environ.get('T_START', 111))
+    t_end = float(os.environ.get('T_END', 200))
     if os.environ.get('SMF_CF', '0') != '1':
-        # SDP 版（历史设置）；闭式版会覆盖下面所有量，故不必再跑一次 SDP
-        t_axis, X_true, xhat_theta, xhat_gamma = run_smf.run_smf(
-                duration=duration, sigma_eta=5e-7,
-                up_propagation=1e-5, down_propagation=1e-5,
-                delta_t=1/32, solver="SCS", verbose=False,
-                start_time=t_start, end_time=t_end, plot=False, **smf_kw)
-    t_axis_kf, xhat_offset_kf, xhat_skew_kf = run_kf.run_kf(duration=duration, sigma_eta=5e-7,
-            up_propagation=1e-5, down_propagation=1e-5,
-            delta_t=1/32, start_time=t_start, end_time=t_end, plot=False)
+        raise SystemExit('The V8 figure pipeline evaluates the closed-form SMF; set SMF_CF=1.')
+    import run_smf_cf
+    cf = run_smf_cf.run_smf_cf(
+        duration=duration,
+        q_val=float(os.environ.get('CF_QTH', 4e-12)),
+        q_gamma=float(os.environ.get('CF_QG', 1e-16)),
+        r_factor=float(os.environ.get('CF_RF', 2.0)),
+        window_size=int(os.environ.get('CF_WIN', 96)))
+    kf = run_kf.run_kf(duration=duration, sigma_eta=2e-7, delta_t=1/32,
+                       start_time=0, end_time=duration, plot=False,
+                       return_full=True)
+    t_k = cf['times']
+    t_pub = np.floor(t_k + 1e-9) + 1.0
+    delta = t_pub - t_k
+    xhat_theta_all = cf['xhat'][:, 0] + delta * cf['xhat'][:, 1]
+    xhat_gamma_all = cf['xhat'][:, 1]
+    true_off_all = np.interp(t_pub, kf['record_master'], kf['true_offset'])
+    true_sk_all = np.interp(t_pub, kf['record_master'], kf['true_skew'])
+    idx = np.clip(np.round((t_pub - 1.0) / (1 / 32)).astype(int) - 1,
+                  0, kf['n_steps'] - 1)
+    kf_off_all = kf['x_est'][idx, 0]
+    kf_sk_all = kf['x_est'][idx, 1]
+    mask = (t_pub >= t_start) & (t_pub <= t_end)
+    t_axis = t_pub[mask]
+    X_true = np.column_stack([true_off_all[mask], true_sk_all[mask]])
+    xhat_theta = xhat_theta_all[mask]
+    xhat_gamma = xhat_gamma_all[mask]
+    t_axis_kf_1hz = t_axis.copy()
+    xhat_offset_kf_1hz = kf_off_all[mask]
+    xhat_skew_kf_1hz = kf_sk_all[mask]
 
-    if os.environ.get('SMF_CF', '0') == '1':
-        # 闭式椭球集员递推（标准 SMF 更新），替代 SDP 版
-        import run_smf_cf
-        cf = run_smf_cf.run_smf_cf(
-            duration=duration,
-            q_val=float(os.environ.get('CF_QTH', 4e-12)),
-            q_gamma=float(os.environ.get('CF_QG', 1e-16)),
-            r_factor=float(os.environ.get('CF_RF', 2.0)),
-            window_size=int(os.environ.get('CF_WIN', 96)))
-        _t = cf['times']
-        _mask = (_t >= t_start) & (_t <= t_end)
-        t_axis = _t[_mask]
-        X_true = cf['X_true'][_mask]
-        xhat_theta = cf['xhat'][_mask, 0]
-        xhat_gamma = cf['xhat'][_mask, 1]
 
-
-    # ---------- 提取真实 offset（假定在 X_true 的第 0 列） ----------
-    X_true = np.asarray(X_true)
-    if X_true.ndim == 1:
-        true_offset_series = X_true
-    else:
-        true_offset_series = X_true[:, 0]   # 若 offset 在其它列，请修改索引
-
-    # 时间轴数组
-    t_axis = np.asarray(t_axis)
-    t_axis_kf = np.asarray(t_axis_kf)
-
-    # ---------- 对齐时间轴：以更细的 t_axis（SMF）为参考，截取交集区间 ----------
-    t_min = max(t_axis.min(), t_axis_kf.min())
-    t_max = min(t_axis.max(), t_axis_kf.max())
-    if t_min >= t_max:
-        raise ValueError("两算法返回的时间区间无交集，请检查 start_time/end_time 与 delta_t 设置。")
-
-    mask_ref = (t_axis >= t_min) & (t_axis <= t_max)
-    t_ref = t_axis[mask_ref]
-    true_offset_ref = true_offset_series[mask_ref]
-
-    # 插值 KF 到参考时间轴
-    xhat_offset_kf = np.asarray(xhat_offset_kf)
-    xhat_offset_kf -= 0
-    if len(t_axis_kf) != len(xhat_offset_kf):
-        raise ValueError("run_kf 返回的时间轴与估计长度不匹配。")
-    sort_idx_kf = np.argsort(t_axis_kf)
-    t_kf_sorted = t_axis_kf[sort_idx_kf]
-    xhat_kf_sorted = xhat_offset_kf[sort_idx_kf]
-    xhat_kf_on_ref = np.interp(t_ref, t_kf_sorted, xhat_kf_sorted)
-
-    # SMF 的估计对齐到 t_ref（若长度不匹配则插值）
-    xhat_theta = np.asarray(xhat_theta)
-    if len(t_axis) != len(xhat_theta):
-        sort_idx_smf = np.argsort(t_axis)
-        t_smf_sorted = t_axis[sort_idx_smf]
-        xhat_smf_sorted = xhat_theta[sort_idx_smf]
-        xhat_smf_on_ref = np.interp(t_ref, t_smf_sorted, xhat_smf_sorted)
-    else:
-        xhat_smf_on_ref = xhat_theta[mask_ref]
-
-    # ---------- 计算绝对误差（absolute error） ----------
-    err_smf = np.abs(xhat_smf_on_ref - true_offset_ref)
-    err_kf  = np.abs(xhat_kf_on_ref - true_offset_ref)
+    # ---------- absolute offset error at the common publication times ----------
+    true_offset_ref = X_true[:, 0]
+    err_smf = np.abs(xhat_theta - true_offset_ref)
+    err_kf = np.abs(xhat_offset_kf_1hz - true_offset_ref)
 
     # ---------- 使用 KDE 估计 PDF 并积分得到平滑 CDF ----------
     # 构造公共横坐标网格（从 0 到两组误差的最大值）
@@ -253,16 +213,6 @@ def main():
         # 图例单独出图；CDF 子图的画布宽度是 FIG_SIZE_1ROW，故传入 ref_width 以正确换算字号
         _save_legend_strip([ax], 'alg2_cdf_legend.png', ref_width=FIG_SIZE_1ROW[0])
     plt.show()
-
-    # ========== 下采样 KF 到 1 Hz，与 SMF 的逐秒估计对齐绘图 ==========
-    # KF 以 32 Hz 运行（与 SMF 同报文预算，每步消费 1 个报文），
-    # 而 SMF 每秒聚合 32 个报文输出 1 个估计。为公平绘图，取 KF
-    # 每秒末（每 32 步）的估计，与 SMF 的 1 Hz 输出对齐。
-    kf_step = 32
-    t_axis_kf_1hz = np.asarray(t_axis_kf)[::kf_step]
-    xhat_offset_kf_1hz = np.asarray(xhat_offset_kf)[::kf_step]
-    xhat_skew_kf_1hz = np.asarray(xhat_skew_kf)[::kf_step]
-    # ========== 下采样结束 ==========
 
     # Plot comparison
     fig, axes = plt.subplots(2, 1, figsize=FIG_SIZE_2ROW, sharex=True, dpi=FIG_DPI)

@@ -4,7 +4,7 @@ plt.rcParams['font.sans-serif']=['SimHei'] # 显示中文
 from collections import deque
 # -------------------------- 删去原代码：import generate_random --------------------------
 
-def generate_ntp_data(duration=100, delta_t=1/32, sigma_eta=1e-7,
+def generate_ntp_data(duration=200, delta_t=1/32, sigma_eta=1e-7,
                       up_propagation=1e-5, down_propagation=1e-5,
                       window_size=20, init_hist_size=2000):
     times = int(duration / delta_t)
@@ -18,7 +18,6 @@ def generate_ntp_data(duration=100, delta_t=1/32, sigma_eta=1e-7,
         down_delay = load_data[:, 3]  # 第4列：down_delay
         # 校验数据长度是否匹配，避免报错
         assert len(increments) == times, f"数据长度不匹配！文本文件有{len(increments)}行，需要{times}行"
-        print("✅ 成功从random_sync_data.txt读取NTP随机数据")
     except FileNotFoundError:
         raise FileNotFoundError("❌ 未找到random_sync_data.txt！请先运行同文件夹的generate_random.py生成数据")
     except AssertionError as e:
@@ -50,8 +49,10 @@ def generate_ntp_data(duration=100, delta_t=1/32, sigma_eta=1e-7,
     q5 = np.percentile(hist_samples, 5)
     q30 = np.percentile(hist_samples, 30)
 
+    # FIFO window: deque(maxlen=window_size) discards the oldest sample whenever
+    # a new one is admitted.  The archived "alternating eviction" branch was
+    # unreachable because append already enforces the length.
     window = deque(maxlen=window_size)
-    toggle = 0  # 控制交替剔除策略
 
     # 输出记录
     times_out, offsets, offset_bounds, skews, skew_bounds, true_offsets = [], [], [], [], [], []
@@ -74,15 +75,6 @@ def generate_ntp_data(duration=100, delta_t=1/32, sigma_eta=1e-7,
         for i in range(len(rtt_sec)):
             if q5 < rtt_sec[i] < q30:
                 window.append((record_master[start+i], offset_sec[i], rtt_sec[i]))
-                if len(window) > window_size:  # 超过窗口大小时手动剔除
-                    if toggle % 2 == 0:
-                        # 剔除最早进入的点
-                        window.popleft()
-                    else:
-                        # 剔除RTT最大的点
-                        max_idx = np.argmax([p[2] for p in window])
-                        window.remove(window[max_idx])
-                    toggle += 1
 
         if len(window) == window_size:
             # 选取该秒内大于q5的最小RTT点
@@ -104,7 +96,11 @@ def generate_ntp_data(duration=100, delta_t=1/32, sigma_eta=1e-7,
             epsilon_hat = np.max(diffs)
 
             delta = rtt_sec_min - rtt_win_min
-            U_offset = delta + epsilon_hat
+            # Positive floors (raw scales, before the alpha scaling in
+            # run_smf_cf.py).  They keep the measurement ellipsoid invertible
+            # in degenerate seconds; in the archived 40 runs they are not
+            # triggered, so the reported numbers are unchanged.
+            U_offset = max(delta + epsilon_hat, 1e-9)
 
             # skew估计：横坐标改为主时钟时间
             t_vals = np.array([p[0] for p in window])
@@ -114,6 +110,7 @@ def generate_ntp_data(duration=100, delta_t=1/32, sigma_eta=1e-7,
 
             M = epsilon_hat
             skew_bound = M * np.sum(np.abs(t_vals - np.mean(t_vals))) / np.sum((t_vals - np.mean(t_vals))**2)
+            skew_bound = max(skew_bound, 1e-9)
 
             times_out.append(time_obs)
             offsets.append(offset_obs)

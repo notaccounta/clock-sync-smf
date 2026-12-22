@@ -1,10 +1,10 @@
 """实验一（Algorithm 1 覆盖率）重跑：新设置（AR(1) skew、回归窗 96、200 s）。
 
-输出（第二次修改/第二次修改的实验结果/exp1_alg1/）：
-    exp1_alg1_coverage_per_realization.csv      每次实现 × 每类噪声 × alpha 的覆盖率明细
-    exp1_table1.md / .tex       表 I（均值 ± 标准差，可直接粘进论文）
-    figures/alg1_<noise>_offset.png + alg1_legend.png
-    data/alg1_<noise>_seed<k>.txt  出图时用的那一份实现
+输出（results/exp1/）：
+    results/exp1_alg1_coverage_per_realization.csv   每次实现 × 每类噪声 × alpha 的覆盖率明细
+    results/exp1/exp1_table1.md / .tex               表 I（均值 ± 标准差，可直接粘进论文）
+    results/exp1/figures/alg1_<noise>_offset.png + alg1_legend.png
+    results/exp1/data/alg1_<noise>_seed<k>.txt       出图时用的那一份实现
 """
 
 import contextlib
@@ -21,7 +21,7 @@ DELTA_T = 1 / 32
 TIMES = 6400                 # 200 s @ 32 Hz
 SIGMA_ETA = 2e-7             # AR(1) 稳态标准差 0.2 ppm（与实验二一致）
 SKEW_TAU = 8.0               # 相关时间 8 s
-WINDOW_SIZE = 96             # 回归窗 3 s（短于相关时间）
+WINDOW_SIZE = 96             # 96 prefiltered samples (about 12 s at 32 Hz)
 ALPHAS = (1.0, 2.0, 4.0)
 KINDS = ('normal', 'gamma', 'laplace', 'mixed')
 LABEL = {'normal': 'Normal', 'gamma': 'Gamma', 'laplace': 'Laplace', 'mixed': 'Mixed'}
@@ -65,7 +65,9 @@ for kind in KINDS:
               f"{t_arr.std(ddof=0):4.2f}   skew {g_arr.mean():6.2f}% ± "
               f"{g_arr.std(ddof=0):4.2f}   U<=0: {n_zero}", flush=True)
 
-with open(os.path.join(OUT, 'exp1_alg1_coverage_per_realization.csv'), 'w', encoding='utf-8-sig', newline='') as f:
+with open(os.path.join(HERE, '..', 'results',
+                       'exp1_alg1_coverage_per_realization.csv'),
+          'w', encoding='utf-8-sig', newline='') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
     w.writeheader()
     w.writerows(rows)

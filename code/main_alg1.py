@@ -19,7 +19,9 @@ ALPHA 即论文里写的尺度因子：
          图例改为 "Alg. 1 estimate"，offset/skew 真值线分别命名；
          绘图版式与 run_smf.py / main_smf.py 保持一致（2 倍字号、共享图例条）。
   * #21  Algorithm 1 的覆盖率用它的真实口径重算：|z_theta - theta_true| <= U_theta。
-  * #12  U_theta <= 0 会使 R 奇异，这里统计实际出现次数。
+  * #12  U_theta <= 0 会使 R 奇异。V8 在 generate_ntp_data.py 中把原始尺度
+          截断到 1 ns / 1 ns/s；这里保留 U<=0 的统计列以兼容旧 CSV，V8 数据
+          中该计数为 0（下限未触发）。
   * #07  给出 U 乘以尺度因子的覆盖率敏感性（无额外计算量）。
 
 用法：

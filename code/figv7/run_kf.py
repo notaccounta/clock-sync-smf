@@ -13,21 +13,21 @@ plt.rcParams['xtick.labelsize'] = 12
 plt.rcParams['ytick.labelsize'] = 12
 plt.rcParams['legend.fontsize'] = 10.5
 
-def run_kf(duration=1000, sigma_eta=1e-7,
+def run_kf(duration=200, sigma_eta=1e-7,
             up_propagation=1e-5, down_propagation=1e-5,
-            delta_t=1, start_time=500, end_time=1000,
-            plot=True, return_full=False):
+            delta_t=1/32, start_time=0, end_time=200,
+            plot=True, return_full=False,
+            sigma_process=1e-3, sigma_observe=1e-3):
     # 生成数据
     record_master, record_slave, true_offset, estimate_offset, estimate_skew, true_skew = generate_ptp_data.generate_data(
         duration=duration, sigma_eta=sigma_eta, delta_t=delta_t
     )
     
-    # 只使用有效数据点（去掉最后一个点）
-    n_steps = len(estimate_offset) - 1
-    estimate_offset = estimate_offset[:n_steps]
-    estimate_skew = estimate_skew[:n_steps]
+    # Corrected PTP generator: estimate_offset[k] is the observation of packet
+    # k (there is no dummy entry).  Keep all n_steps packets.
+    n_steps = len(estimate_offset)
     true_offset = true_offset[:n_steps]
-    true_skew = true_skew[:n_steps]  # 确保true_skew长度一致
+    true_skew = true_skew[:n_steps]  # ensure the same length as the state grid
     
     # 设置预热期（100秒，按采样率换算为步数）
     warmup_period = int(100 / delta_t)
@@ -37,8 +37,7 @@ def run_kf(duration=1000, sigma_eta=1e-7,
     # 初始化卡尔曼滤波器参数
     n_states = 2  # 状态维度：[offset, skew]
     n_obs = 2     # 观测维度：[estimate_offset, estimate_skew]
-    sigma_process = 1e-3
-    sigma_observe = 1e-3
+    # sigma_process / sigma_observe are keyword arguments (default: reference values)
 
     # 状态转移矩阵
     C = np.array([[1, delta_t], [0, 1]])
@@ -151,44 +150,8 @@ def run_kf(duration=1000, sigma_eta=1e-7,
     end_time = int(end_time / delta_t)
     # ========== 换算结束 ==========
 
-    # 性能评估
+    # 性能评估（仅用于返回/绘图；误差统计由 run_exp2_v6.py 在共同发布时间上计算）
     end_time = min(end_time, n_steps)
-    
-    ptp_est_err = estimate_offset[start_time:end_time] - true_offset[start_time:end_time]
-    raw_alg_err = x_est[:,0][start_time:end_time] - true_offset[start_time:end_time]  # 原始R3SRKF offset误差
-    new_alg_err = x_est_2[:,0][start_time:end_time] - true_offset[start_time:end_time]
-    skew_err = x_est[:,1][start_time:end_time] - true_skew[start_time:end_time]       # 原始R3SRKF skew误差
-
-    # ========== 新增：计算原始R3SRKF的offset和skew误差的标准差、均方误差 ==========
-    # 原始R3SRKF offset误差统计
-    raw_offset_std = np.std(raw_alg_err)
-    raw_offset_mse = np.mean(np.square(raw_alg_err))
-    # 原始R3SRKF skew误差统计
-    raw_skew_std = np.std(skew_err)
-    raw_skew_mse = np.mean(np.square(skew_err))
-    # ========== 新增结束 ==========
-
-    # 计算性能指标
-    '''print("性能比较:")
-    print(f"PTP估计误差标准差: {np.std(ptp_est_err):.2e}")
-    print(f"原始R3SRKF误差标准差: {np.std(raw_alg_err):.2e}") 
-    print(f"改进Q矩阵R3SRKF误差标准差: {np.std(new_alg_err):.2e}")
-    print(f"R3SRKF偏斜估计误差标准差: {np.std(skew_err):.2e}")'''
-    
-    # ========== 新增：打印原始R3SRKF的offset和skew的标准差、均方误差 ==========
-    print("\n===== 原始R3SRKF估计误差详细统计 =====")
-    print(f"Offset（偏差）: 标准差 {raw_offset_std:.2e}, 均方误差 {raw_offset_mse:.2e}")
-    print(f"Skew（偏斜）: 标准差 {raw_skew_std:.2e}, 均方误差 {raw_skew_mse:.2e}")
-    # ========== 新增结束 ==========
-
-    # ========== 新增：下采样到 1 Hz 后的 R3SRKF 统计（与 SMF 逐秒估计对齐） ==========
-    kf_step_1hz = max(1, int(round(1.0 / delta_t)))  # 32 Hz -> 32
-    raw_alg_err_1hz = raw_alg_err[::kf_step_1hz]
-    skew_err_1hz = skew_err[::kf_step_1hz]
-    print("\n===== R3SRKF 下采样到 1 Hz 后的误差统计（与 SMF 逐秒估计对齐） =====")
-    print(f"Offset（偏差）: 标准差 {np.std(raw_alg_err_1hz):.2e}, 均方误差 {np.mean(np.square(raw_alg_err_1hz)):.2e}")
-    print(f"Skew（偏斜）: 标准差 {np.std(skew_err_1hz):.2e}, 均方误差 {np.mean(np.square(skew_err_1hz)):.2e}")
-    # ========== 新增结束 ==========
 
     
     # 误差比较

@@ -1,8 +1,12 @@
-"""Reproduce the Fig. 2-4 of the manuscript (V7) with the original plotting
-scripts.  The only change with respect to the V6 scripts is the in-figure font
-size (46/38/36 instead of 25/28/32) and the subplot margins needed to fit it.
+"""Reproduce the figures of the manuscript (V8) with the original plotting
+scripts.  Relative to the V6/V7 scripts:
+  * the in-figure font size is 46/38/36 (V7: 25/28/32 in V6);
+  * Figs. 3-4 use the common publication time t_pub = floor(t_k) + 1 and the
+    corrected PTP baseline (packet index and message direction), as in Table II;
+  * Fig. 2 (Algorithm 1 observation bounds) is unchanged apart from the
+    positive floors, which are not triggered in these realizations.
 
-Seeds (identical to V6):
+Seeds (identical to V6/V7):
   Fig. 2  normal 2006, gamma 2007, laplace 2201, mixed 2035   (alpha = 2)
   Fig. 3/4 normal 1001, gamma 1000, laplace 1001, mixed 1000  (alpha = 4)
 
@@ -40,7 +44,7 @@ for kind, seed in FIG1_SEEDS.items():
 
 FIG2_SEEDS = {'normal': 1001, 'gamma': 1000, 'laplace': 1001, 'mixed': 1000}
 os.environ.update(dict(
-    DURATION='200', T_START='110', T_END='200', SMF_CF='1',
+    DURATION='200', T_START='111', T_END='200', SMF_CF='1',
     CF_QTH='4e-12', CF_QG='1e-16', CF_RF='32.0', CF_WIN='96',
     FIG_SAVE_DIR=OUT,
 ))
