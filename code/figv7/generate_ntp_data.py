@@ -6,7 +6,7 @@ from collections import deque
 
 def generate_ntp_data(duration=200, delta_t=1/32, sigma_eta=1e-7,
                       up_propagation=1e-5, down_propagation=1e-5,
-                      window_size=20, init_hist_size=2000):
+                      window_size=96):
     times = int(duration / delta_t)
     # -------------------------- 核心修改：读取文本文件，替换generate_random调用 --------------------------
     try:
@@ -34,6 +34,12 @@ def generate_ntp_data(duration=200, delta_t=1/32, sigma_eta=1e-7,
         record_master[i] = record_master[0] + i * delta_t
         record_slave[i] = record_slave[i-1] + delta_t * (1 + skew[i-1])
 
+    # The regression uses the KNOWN nominal packet schedule, not the unknown
+    # true reference-clock send time.  In this simulator the nominal schedule
+    # coincides with record_master; keeping it as a separate array makes the
+    # causal information set explicit.
+    nominal_times = 1.0 + np.arange(times) * delta_t
+
     # NTP报文交换
     t1 = record_slave[:-1]
     t2 = record_master[:-1] + up_delay[:-1]
@@ -44,10 +50,9 @@ def generate_ntp_data(duration=200, delta_t=1/32, sigma_eta=1e-7,
     # 修正offset公式
     offset_est = ((t4 - t3) - (t2 - t1)) / 2
 
-    # 初始化直方图
-    hist_samples = RTT[:init_hist_size]
-    q5 = np.percentile(hist_samples, 5)
-    q30 = np.percentile(hist_samples, 30)
+    # The RTT histogram starts empty and is updated online: each packet enters
+    # the history exactly once (no preload followed by re-admission).
+    hist_samples = np.array([], dtype=float)
 
     # FIFO window: deque(maxlen=window_size) discards the oldest sample whenever
     # a new one is admitted.  The archived "alternating eviction" branch was
@@ -74,7 +79,7 @@ def generate_ntp_data(duration=200, delta_t=1/32, sigma_eta=1e-7,
         # 入窗过滤 + 更新逻辑
         for i in range(len(rtt_sec)):
             if q5 < rtt_sec[i] < q30:
-                window.append((record_master[start+i], offset_sec[i], rtt_sec[i]))
+                window.append((nominal_times[start+i], offset_sec[i], rtt_sec[i]))
 
         if len(window) == window_size:
             # 选取该秒内大于q5的最小RTT点
@@ -83,7 +88,7 @@ def generate_ntp_data(duration=200, delta_t=1/32, sigma_eta=1e-7,
                 continue
             idx_sec = valid_idx[np.argmin(rtt_sec[valid_idx])]
             offset_obs = offset_sec[idx_sec]
-            time_obs = record_master[start+idx_sec]
+            time_obs = nominal_times[start+idx_sec]
 
             # 窗口内最小RTT
             rtt_win = [p[2] for p in window]

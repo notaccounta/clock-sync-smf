@@ -154,7 +154,7 @@ def _coverage(err, bound):
     return 100.0 * hit / n, n
 
 
-def run_algorithm1(duration=None, delta_t=1 / 32, window_size=20,
+def run_algorithm1(duration=None, delta_t=1 / 32, window_size=96,
                    alpha=None, data_file='random_sync_data.txt'):
     """运行 Algorithm 1，返回逐秒观测量、界、真值与覆盖率。
 

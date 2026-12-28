@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code or data, please cite the manuscript below."
-title: "Set-Membership Clock Synchronization in Single-Hop Networks"
+title: "Low-RTT Clock Offset and Skew Tracking with Empirically Scaled Ellipsoids in Single-Hop Networks"
 authors:
   - family-names: Ma
     given-names: Haozhi
@@ -9,13 +9,15 @@ authors:
   - family-names: Yu
     given-names: Wenwu
 year: 2026
-version: 1.0.0
+version: 9.0.0
 license: MIT
 abstract: >-
-  Simulation code and packet-level data for a closed-form ellipsoidal
-  set-membership clock synchronization framework with low-RTT sliding-window
-  observations, compared with an R3SRKF baseline under Gaussian, Gamma,
-  Laplace and mixed delay laws.
+  Simulation code, packet streams and archived results for low-RTT clock offset
+  and skew tracking with empirically scaled ellipsoids. The package includes
+  Algorithm 1 (low-RTT window and empirical scales), Algorithm 2 (closed-form
+  ellipsoidal set-membership filter), simple averaging and regression
+  baselines, a same-scale Kalman filter, R3SRKF, and short/long/symmetric/
+  persistent burst stress tests.
 keywords:
   - clock synchronization
   - set-membership filtering

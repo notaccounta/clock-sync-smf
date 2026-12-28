@@ -78,7 +78,7 @@ def _outer_intersection(x_pred, P_pred, y, R, tol=1e-12, n_bisect=90):
 
 
 def run_smf_cf(duration=200, q_val=2.5e-13, q_gamma=None, u_scale=1.0, r_factor=2.0,
-               p0_factor=2.0, window_size=20):
+               p0_factor=2.0, window_size=96):
     t, offs, ub, sks, sb, t_off, t_sk = gnd.generate_ntp_data(
         duration=duration, delta_t=DT, window_size=window_size)
     T = len(t)

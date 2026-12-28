@@ -49,9 +49,11 @@ def generate_random_new(times, delta_t=1/32, sigma_eta=1e-7, up_propagation=1e-5
         phi = np.exp(-delta_t / max(skew_tau, delta_t))
         eta = rng.normal(0.0, sigma_eta * np.sqrt(max(1 - phi ** 2, 1e-12)), times)
         skew_series = np.zeros(times)
+        # Stationary initial value BEFORE the recursion: the chain must start
+        # from its stationary distribution, not from zero.
+        skew_series[0] = eta[0] / np.sqrt(max(1 - phi ** 2, 1e-12))
         for k in range(1, times):
             skew_series[k] = phi * skew_series[k - 1] + eta[k]
-        skew_series[0] = eta[0] / np.sqrt(max(1 - phi ** 2, 1e-12))
     else:
         raise ValueError(f'unknown skew_model: {skew_model}')
 

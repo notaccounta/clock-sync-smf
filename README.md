@@ -1,182 +1,149 @@
-# Set-Membership Clock Synchronization in Single-Hop Networks — code and data
+# Low-RTT Clock Offset and Skew Tracking with Empirically Scaled Ellipsoids
 
-Simulation code, packet-level data and archived results for the manuscript
-(V8 revision).
+Simulation code, packet streams and archived results for the V9 manuscript
+submitted to **Computer Communications**.
 
-> **Set-Membership Clock Synchronization in Single-Hop Networks**
 > Haozhi Ma, He Wang, Wenwu Yu — School of Mathematics, Southeast University, Nanjing, China
 
-The package reproduces every numerical result of the paper: the coverage study
-of the low-RTT observation scheme (Table I, Fig. 2), the comparison between the
-closed-form ellipsoidal set-membership filter and the R3SRKF baseline at the
-common publication time (Tables II–III, Figs. 3–4), and the sensitivity checks
-of Section V-C.
+The package reproduces the four tables and four figures of the V9 paper:
+
+- Algorithm-1 coverage and Fig. 2 (Table I);
+- stationary comparison with mean/OLS/Alg. 1/Alg. 2/R3SRKF (Table II);
+- short unilateral burst stress test with independent seeds (Table III);
+- update/publication coverage and alpha sensitivity (Table IV);
+- same-scale KF point-estimate/set-coverage ablation (paragraph in Sec. 5.4);
+- empirical CDF and burst-mechanism figures (Figs. 3-4).
 
 No external data, proprietary toolboxes or dedicated hardware are required.
 
----
-
-## 1. Repository layout
+## 1. Layout
 
 ```
 .
 ├── code/
-│   ├── verify_tables.py        # recompute Tables I–III from the archived CSV (seconds)
-│   ├── generate_random_new.py  # packet streams: normal / gamma / laplace / mixed, AR(1) skew
-│   ├── generate_ntp_data.py    # Algorithm 1: low-RTT window, delta-hat, U_theta, U_gamma
-│   ├── main_alg1.py            # Algorithm 1 coverage statistics and Fig. 2
-│   ├── run_exp1_cf.py          # Experiment 1: 100 realizations x 4 laws x alpha -> Table I, Fig. 2
-│   ├── run_smf_cf.py           # Algorithm 2: closed-form ellipsoidal recursion
-│   ├── generate_ptp_data.py    # shared 32 Hz packet record for the R3SRKF baseline
-│   ├── kalman_filter.py        # R3SRKF recursion
-│   ├── run_kf.py               # R3SRKF baseline (32 Hz)
-│   ├── run_exp2_v6.py          # Experiment 2: 4 laws x 10 seeds x alpha -> Tables II–III
-│   ├── run_sensitivity.py      # supplementary baseline / q_theta sensitivity checks
-│   ├── run_exp2_v3.py          # legacy (pre-V6) 3-seed version, not used in V8
-│   └── figv7/                  # exact scripts and seeds that produced Figs. 2–4
-├── data/                       # 40 packet streams (32 Hz, 200 s = 6400 rows, tab-separated)
-├── results/                    # per-seed metrics (CSV) and 40 full trajectories (NPZ)
-└── figures/                    # figures of the manuscript (PNG, 300–600 dpi)
+│   ├── v9_common.py             # shared helpers: truth, mean/OLS, KF(Alg.1), bursts
+│   ├── generate_random_new.py   # packet streams: normal/gamma/laplace/mixed, AR(1)
+│   ├── generate_ntp_data.py     # Algorithm 1: low-RTT window, delta-hat, U_theta/U_gamma
+│   ├── main_alg1.py             # Algorithm 1 coverage and Fig. 2 panels
+│   ├── run_exp1_cf.py           # Table I + Fig. 2 (100 realizations x 4 laws x 3 alpha)
+│   ├── run_smf_cf.py            # Algorithm 2: closed-form ellipsoidal recursion
+│   ├── generate_ptp_data.py     # shared 32 Hz packet record for R3SRKF
+│   ├── kalman_filter.py         # R3SRKF recursion
+│   ├── run_kf.py                # R3SRKF baseline
+│   ├── run_exp2_v9.py           # Table II/IV, 10 seeds, alpha=1,2,4
+│   ├── run_burst_v9.py          # Table III, seeds 2000-2019, five burst conditions
+│   ├── run_ablation_v9.py       # same-scale KF ablation
+│   ├── run_sensitivity.py       # supplementary q_theta / baseline sweeps
+│   ├── verify_tables.py         # recompute all tables from the archived CSVs
+│   └── figv7/                   # plotting scripts and figure seeds
+├── data/                        # 40 packet streams (seeds 1000-1009, 32 Hz, 200 s)
+├── results/                     # per-seed CSVs, NPZ trajectories, figures_v9
+└── figures/                     # manuscript PNGs
 ```
 
-Each `data/random_sync_<law>_seed<k>.txt` has four tab-separated columns and no
-header: `increments, skew, up_delay, down_delay` (seconds). `skew` is an AR(1)
-sequence with 0.2 ppm stationary standard deviation and 8 s correlation time;
-`up_delay` is the slave-to-master random delay and `down_delay` the
-master-to-slave random delay. The fixed propagation delay (10 µs in each
-direction) is included in the columns.
+`data/random_sync_<law>_seed<k>.txt` has four tab-separated columns and no
+header: `increments, skew, up_delay, down_delay` (seconds). The skew is an
+AR(1) sequence with stationary standard deviation 0.2 ppm and correlation time
+8 s, started from its stationary distribution. `up_delay` is slave-to-master
+and `down_delay` master-to-slave; the fixed 10 µs propagation delay is included
+in each column.
 
----
+The burst streams use an independent seed set (2000-2019). They are generated
+on the fly from the same `generate_random_new.py` with the deterministic
+schedule saved in `results/burst_schedules.json`; no extra data files are
+needed.
 
 ## 2. Requirements
 
-- Python ≥ 3.10
+- Python >= 3.10
 - `numpy`, `scipy`, `matplotlib` (see `requirements.txt`)
-- **No `cvxpy`**: Algorithm 2 is a closed-form recursion and solves no SDP on-line
+- No `cvxpy`: Algorithm 2 is a closed-form recursion.
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Runtime (Intel Core i5-10400, Python/NumPy): Experiment 2 takes about 2–4 min
-for 40 runs; Experiment 1 takes about 10–20 min (400 runs of Algorithm 1).
+Runtime (Intel Core i5-10400, Python/NumPy): Experiment 1 about 10-20 min;
+Experiment 2 about 3-5 min; burst experiment about 10-15 min.
 
----
+## 3. Reproduce
 
-## 3. Quick check (seconds)
-
-```bash
-cd code
-python verify_tables.py
-```
-
-The script only reads the two archived CSVs and re-aggregates them exactly as in
-the manuscript, printing Table I (coverage), Table II (STD/MSE, alpha = 4) and
-Table III (alpha sensitivity). No simulation is run.
-
----
-
-## 4. Reproducing the results
-
-### Tables
+Run from `code/`:
 
 ```bash
-cd code
-python run_exp2_v6.py      # Tables II and III  -> results/exp2_v6_runs.csv
-python run_exp1_cf.py      # Table I            -> results/exp1_alg1_coverage_per_realization.csv
+python run_exp1_cf.py     # Table I, Fig. 2, results/exp1_*
+python run_exp2_v9.py     # Table II/IV, NPZ, results/exp2_v9_runs.csv
+python run_burst_v9.py    # Table III, results/exp3_v9_burst.csv, burst_example.npz
+python run_ablation_v9.py # KF ablation, results/exp4_v9_ablation.csv
+python verify_tables.py   # print Tables I-IV and the ablation from CSVs
 ```
 
-`run_exp2_v6.py` loops over the four delay laws, the ten seeds (1000–1009) and
-alpha = 1, 2, 4; it writes one row per (law, seed, alpha) and saves the
-trajectories of the alpha = 4 runs in `results/run_<law>_s<seed>.npz`.
-
-### Figures
+Figures:
 
 ```bash
-cd code/figv7
-python run_figs.py         # Figs. 2, 3 and 4 -> code/figv7/figs_out/
+cd figv7
+python main_cdf_v9.py           # Fig. 4 (empirical CDF)
+python main_burst_v9.py         # Fig. 3 (burst mechanism)
+python make_alg1_legend.py      # Fig. 2 legend strip
+python make_graphical_abstract.py
 ```
 
-`code/figv7/` pins the exact versions of the plotting scripts and the seeds used
-in the manuscript (Fig. 2: normal 2006, gamma 2007, laplace 2201, mixed 2035;
-Figs. 3–4: normal 1001, gamma 1000, laplace 1001, mixed 1000). See
-`code/figv7/README.md`.
+Fig. 2 panels are produced by `run_exp1_cf.py` (or by `main_alg1.py` with the
+four Fig. 2 seeds). The Fig. 2 seeds are normal 2006, gamma 2007, laplace 2201,
+mixed 2035; the burst example is gamma seed 2000; the CDF uses seeds 1000-1009.
 
-### Sensitivity checks
-
-```bash
-cd code
-python run_sensitivity.py q        # q_theta sweep (Section V-C)
-python run_sensitivity.py kf       # baseline noise-scale sensitivity (supplementary)
-```
-
-The `q` sweep is the one reported in Section V-C. The `kf` sweep is a
-supplementary check: the manuscript uses the published baseline parameters
-`sigma_o = sigma_p = 1e-3`.
-
----
-
-## 5. Mapping to the manuscript
+## 4. Mapping to the manuscript
 
 | Manuscript item | Produced by | Archived file |
 |---|---|---|
-| Table I (Algorithm-1 bound coverage) | `run_exp1_cf.py` | `results/exp1_alg1_coverage_per_realization.csv` |
-| Table II (Algorithm 2 vs R3SRKF) | `run_exp2_v6.py` | `results/exp2_v6_runs.csv` |
-| Table III (alpha sensitivity) | `run_exp2_v6.py` | `results/exp2_v6_runs.csv` |
-| Fig. 2 (Algorithm-1 bounds) | `run_exp1_cf.py`, `code/figv7/run_figs.py` | `figures/alg1_*.png` |
-| Figs. 3–4 (tracking, CDF) | `run_exp2_v6.py`, `code/figv7/run_figs.py` | `figures/alg2_*.png` |
+| Table I (Algorithm-1 coverage) | `run_exp1_cf.py` | `results/exp1_alg1_coverage_summary.csv` |
+| Fig. 2 (Algorithm-1 bounds) | `run_exp1_cf.py` / `main_alg1.py` | `results/figures_v9/alg1_*.png` |
+| Table II (stationary comparison) | `run_exp2_v9.py` | `results/exp2_v9_runs.csv` |
+| Table IV (coverage/alpha) | `run_exp2_v9.py` | `results/exp2_v9_runs.csv` |
+| Table III (short bursts) | `run_burst_v9.py` | `results/exp3_v9_burst.csv` |
+| KF ablation (Sec. 5.4) | `run_ablation_v9.py` | `results/exp4_v9_ablation.csv` |
+| Fig. 3 (burst mechanism) | `run_burst_v9.py` + `main_burst_v9.py` | `results/burst_example.npz` |
+| Fig. 4 (empirical CDF) | `run_exp2_v9.py` + `main_cdf_v9.py` | `results/run_<law>_s<seed>.npz` |
 
-The archived CSVs are exactly those used in the manuscript, so `verify_tables.py`
-should reproduce every table entry up to rounding.
+The per-realization Table I data are in
+`results/exp1_alg1_coverage_per_realization.csv` (1200 rows); the 12-row summary
+is `results/exp1_alg1_coverage_summary.csv`.
 
----
+## 5. Configuration used in the manuscript
 
-## 6. Configuration used in the manuscript
-
-- Packet exchange rate 32 Hz, realization length 200 s; the common-publication
-  evaluation uses 111–200 s (90 publication instants), after the 100 s warm-up
-  of the baseline plus an 11 s settling interval. Ten independent realizations
-  per delay law.
-- Algorithm 1: window length 96 prefiltered samples, admission percentiles
-  5%–30%, bound scale alpha = 4 for the joint framework (alpha = 1, 2 in the
-  sensitivity study). The RTT histogram is initialized from the first 2,000
-  packets (about 62.5 s), a one-off calibration.
+- 32 Hz packet exchange, 200 s per realization; common-publication evaluation
+  111-200 s (90 instants), after a 100 s baseline warm-up and a 10 s settling
+  interval.
+- Algorithm 1: window 96 prefiltered samples, admission percentiles 5%-30%,
+  RTT history updated online with each packet entering once (first valid
+  output about 13 s), alpha=4 for the joint framework.
 - Algorithm 2: `Q = diag(4e-12, 1e-16)`, `P0 = 2 diag(U_theta^2, U_gamma^2)`,
-  closed-form update over the information-weighted family, lambda in [0, 1].
-  The update is performed at the reference time t_k of the minimum-RTT packet;
-  the published output is the state/ellipsoid propagated to
-  t_pub = floor(t_k) + 1.
-- R3SRKF baseline: published parameters `sigma_p = sigma_o = 1e-3`, 32 Hz
-  recursion, read at the last packet before each t_pub. The PTP generator uses
-  the same physical packet record and message directions as the NTP generator,
-  and `estimate_offset[k]` is the observation of packet k.
-- Positive floors `1 ns` and `1 ns/s` are applied to the raw Algorithm-1 bounds
-  before the alpha scaling; they are not triggered in the 40 archived runs.
+  closed-form update over the information-weighted family, lambda in [0,1].
+  Update at t_k, publication at t_pub = floor(t_k)+1.
+- R3SRKF: published parameters sigma_p = sigma_o = 1e-3, 32 Hz, read at the last
+  packet before t_pub.
+- Baselines: 32-packet mean of the preceding second (offset only); 6-s OLS over
+  192 packets; Algorithm 1 projected to t_pub; same-scale KF (ablation).
+- Burst: 20 µs added to one direction for 5 s every 20 s (short), two 20 s
+  bursts (long), both directions (symmetric), or a persistent downlink offset.
+  Seeds 2000-2019, 20 seeds per law; no retuning.
 
----
+## 6. V9 corrections relative to V8
 
-## 7. Corrections in the V8 revision
+1. AR(1) chain starts from its stationary value before the recursion.
+2. The first 2000 RTT samples are no longer preloaded and then re-admitted;
+   each packet enters the history once, and the first valid output is reported.
+3. The regression uses the known nominal packet schedule, not an unobservable
+   true master time.
+4. Fig. 2 uses window 96 (the V8 plotting entry passed the default 20).
+5. Table II includes the 32-packet mean, 6-s OLS, and Algorithm 1.
+6. Table III and Fig. 3 add the short unilateral burst experiment; the
+   symmetric, long, and persistent cases are retained as failure boundaries.
+7. Table IV adds update-time coverage; the KF point-estimate/set-coverage
+   ablation is reported in Sec. 5.4.
+8. Table I per-realization data are now actually per realization.
 
-Relative to the V6/V7 repository, this revision:
+## 7. License and citation
 
-1. corrects the PTP generator index (packet k at index k, no dummy entry) and
-   the message-direction convention (master-to-slave uses `down_delay`,
-   slave-to-master uses `up_delay`), so both protocols see the same physical
-   record;
-2. evaluates both estimators at the common publication time `t_pub`, records
-   the maximum packet index and cutoff time, and propagates the SMF state and
-   ellipsoid from `t_k` to `t_pub`;
-3. applies the positive floors on `U_theta` and `U_gamma` and removes the
-   unreachable alternating-eviction branch (the window is FIFO);
-4. regenerates Tables II–III, the 40 trajectories and Figs. 3–4.
-
-Table I is the observation-level coverage of Algorithm 1 at its reference time
-`t_k`; it is not a publication-time filter output. Tables II–III and Figs. 3–4
-use the common publication time.
-
----
-
-## 8. License and citation
-
-The code is released under the MIT License (see `LICENSE`). If you use this code or
-data, please cite the manuscript (see `CITATION.cff`).
+MIT License (see `LICENSE`). If you use this code or data, please cite the
+manuscript (see `CITATION.cff`).

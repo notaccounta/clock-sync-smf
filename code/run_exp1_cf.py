@@ -1,10 +1,11 @@
 """实验一（Algorithm 1 覆盖率）重跑：新设置（AR(1) skew、回归窗 96、200 s）。
 
-输出（results/exp1/）：
-    results/exp1_alg1_coverage_per_realization.csv   每次实现 × 每类噪声 × alpha 的覆盖率明细
-    results/exp1/exp1_table1.md / .tex               表 I（均值 ± 标准差，可直接粘进论文）
+输出（results/）：
+    results/exp1_alg1_coverage_summary.csv        表 I 的 12 行汇总
+    results/exp1_alg1_coverage_per_realization.csv  1200 行逐 realization 明细
+    results/exp1/exp1_table1.md / .tex            表 I（mean ± std）
     results/exp1/figures/alg1_<noise>_offset.png + alg1_legend.png
-    results/exp1/data/alg1_<noise>_seed<k>.txt       出图时用的那一份实现
+    results/exp1/data/alg1_<noise>_seed<k>.txt    出图时用的那一份实现
 """
 
 import contextlib
@@ -42,6 +43,7 @@ def make(kind, seed):
 
 
 rows = []
+per_run_rows = []
 for kind in KINDS:
     for alpha in ALPHAS:
         cov_t, cov_g, n_zero, lens = [], [], 0, []
@@ -52,25 +54,42 @@ for kind in KINDS:
                 res = run_algorithm1(duration=200, window_size=WINDOW_SIZE, alpha=alpha)
             cov_t.append(res['coverage_theta'])
             cov_g.append(res['coverage_gamma'])
-            n_zero += int(np.count_nonzero(res['U_theta_raw'] <= 0))
+            n_zero_i = int(np.count_nonzero(res['U_theta_raw'] <= 0))
+            n_zero += n_zero_i
             lens.append(len(res['times']))
+            per_run_rows.append(dict(
+                noise=kind, alpha=alpha, seed=seed,
+                offset_coverage=res['coverage_theta'],
+                skew_coverage=res['coverage_gamma'],
+                valid_steps=len(res['times']), u_nonpos=n_zero_i,
+                first_valid_time=float(res['times'][0]) if len(res['times']) else np.nan,
+                last_valid_time=float(res['times'][-1]) if len(res['times']) else np.nan))
         t_arr, g_arr = np.array(cov_t), np.array(cov_g)
         rows.append(dict(noise=kind, alpha=alpha, n_runs=N_RUNS,
                          offset_mean=t_arr.mean(), offset_std=t_arr.std(ddof=0),
                          offset_min=t_arr.min(), offset_max=t_arr.max(),
                          skew_mean=g_arr.mean(), skew_std=g_arr.std(ddof=0),
                          skew_min=g_arr.min(), skew_max=g_arr.max(),
-                         valid_steps=float(np.mean(lens)), u_nonpos=n_zero))
+                         valid_steps=float(np.mean(lens)), u_nonpos=n_zero,
+                         first_valid_time=float(np.mean([r['first_valid_time'] for r in per_run_rows
+                                                         if r['noise'] == kind and r['alpha'] == alpha]))))
         print(f"{LABEL[kind]:8s} alpha={alpha:g}  offset {t_arr.mean():6.2f}% ± "
               f"{t_arr.std(ddof=0):4.2f}   skew {g_arr.mean():6.2f}% ± "
               f"{g_arr.std(ddof=0):4.2f}   U<=0: {n_zero}", flush=True)
 
 with open(os.path.join(HERE, '..', 'results',
-                       'exp1_alg1_coverage_per_realization.csv'),
+                       'exp1_alg1_coverage_summary.csv'),
           'w', encoding='utf-8-sig', newline='') as f:
     w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
     w.writeheader()
     w.writerows(rows)
+
+with open(os.path.join(HERE, '..', 'results',
+                       'exp1_alg1_coverage_per_realization.csv'),
+          'w', encoding='utf-8-sig', newline='') as f:
+    w = csv.DictWriter(f, fieldnames=list(per_run_rows[0].keys()))
+    w.writeheader()
+    w.writerows(per_run_rows)
 
 md = ["| Noise | α | Offset coverage (%) | Skew coverage (%) | U≤0 |",
       "|---|---|---|---|---|"]
@@ -97,11 +116,12 @@ for kind in KINDS:
     make(kind, seed)
     shutil.copyfile('random_sync_data.txt',
                     os.path.join(OUT, 'data', f'alg1_{kind}_seed{seed}.txt'))
-    os.environ['FIG_TAG'] = kind
+    tag = 'allnoise' if kind == 'mixed' else kind
+    os.environ['FIG_TAG'] = tag
     os.environ['ALPHA'] = '2'
     import main_alg1 as m1
     importlib.reload(m1)
-    m1.FIG_TAG = kind
+    m1.FIG_TAG = tag
     m1.main_alg1(alpha=2.0)
     print(f"  图 -> {kind}", flush=True)
 
