@@ -66,10 +66,14 @@ def main():
         for e in per_seed_kf:
             x, y = ecdf(e * 1e6)
             ax.step(x, y, where='post', color='#2ca02c', alpha=0.12, lw=1.0)
+        xmax = max(pooled_a2.max(), pooled_kf.max())
         x, y = ecdf(pooled_a2)
-        ax.step(x, y, where='post', color='#ff7f0e', lw=2.4, label='Alg. 2')
+        ax.step(np.append(x, xmax), np.append(y, 1.0), where='post',
+                color='#ff7f0e', lw=2.4, label='Alg. 2')
         x, y = ecdf(pooled_kf)
-        ax.step(x, y, where='post', color='#2ca02c', lw=2.4, label='R3SRKF')
+        ax.step(np.append(x, xmax), np.append(y, 1.0), where='post',
+                color='#2ca02c', lw=2.4, label='R3SRKF')
+        ax.set_xlim(0, xmax * 1.02)
         p95_a2 = np.percentile(pooled_a2, 95)
         p95_kf = np.percentile(pooled_kf, 95)
         ax.axvline(p95_a2, color='#ff7f0e', ls=':', lw=1.6)

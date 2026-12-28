@@ -102,7 +102,7 @@ mixed 2035; the burst example is gamma seed 2000; the CDF uses seeds 1000-1009.
 | Table IV (coverage/alpha) | `run_exp2_v9.py` | `results/exp2_v9_runs.csv` |
 | Table III (short bursts) | `run_burst_v9.py` | `results/exp3_v9_burst.csv` |
 | KF ablation (Sec. 5.4) | `run_ablation_v9.py` | `results/exp4_v9_ablation.csv` |
-| Fig. 3 (burst mechanism) | `run_burst_v9.py` + `main_burst_v9.py` | `results/burst_example.npz` |
+| Fig. 3 (burst mechanism, 4 panels) | `run_burst_v9.py` + `main_burst_v9.py` | `results/burst_example.npz`, `results/figures_v9/alg2_burst_[a-d].png` |
 | Fig. 4 (empirical CDF) | `run_exp2_v9.py` + `main_cdf_v9.py` | `results/run_<law>_s<seed>.npz` |
 
 The per-realization Table I data are in
