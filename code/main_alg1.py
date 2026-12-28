@@ -117,7 +117,7 @@ def _save_legend_strip(axes, filename, ref_width=None, fontsize=None):
     if not handles:
         return
     preferred = ['True offset', 'True skew', 'Alg. 1 estimate', 'SMF estimate',
-                 'KF estimate', 'Upper bound', 'Lower bound']
+                 'KF estimate', 'Upper envelope', 'Lower envelope']
     rank = {name: i for i, name in enumerate(preferred)}
     order = sorted(range(len(labels)), key=lambda i: (rank.get(labels[i], 99), i))
     handles = [handles[i] for i in order]
@@ -279,9 +279,9 @@ def main_alg1(alpha=None):
     axes[0].plot(t[sel], (z_theta[sel] - offset_ref) * 1e6, 'b-', lw=1.8,
                  label='Alg. 1 estimate')
     axes[0].plot(t[sel], (z_theta[sel] + U_theta[sel] - offset_ref) * 1e6,
-                 'g--', lw=1.4, label='Upper bound')
+                 'g--', lw=1.4, label='Upper envelope')
     axes[0].plot(t[sel], (z_theta[sel] - U_theta[sel] - offset_ref) * 1e6,
-                 'r--', lw=1.4, label='Lower bound')
+                 'r--', lw=1.4, label='Lower envelope')
     axes[0].set_ylabel('Offset (µs)')
     axes[0].set_title('Clock offset estimation')
     axes[0].set_xlabel('Time (s)')
@@ -291,9 +291,9 @@ def main_alg1(alpha=None):
     axes[1].plot(t[sel], gamma_true[sel] * 1e6, 'k-', lw=2, label='True skew')
     axes[1].plot(t[sel], z_gamma[sel] * 1e6, 'b-', lw=1.8, label='Alg. 1 estimate')
     axes[1].plot(t[sel], (z_gamma[sel] + U_gamma[sel]) * 1e6, 'g--', lw=1.4,
-                 label='Upper bound')
+                 label='Upper envelope')
     axes[1].plot(t[sel], (z_gamma[sel] - U_gamma[sel]) * 1e6, 'r--', lw=1.4,
-                 label='Lower bound')
+                 label='Lower envelope')
     axes[1].set_ylabel('Skew (ppm)')
     axes[1].set_title('Clock skew estimation')
     axes[1].set_xlabel('Time (s)')

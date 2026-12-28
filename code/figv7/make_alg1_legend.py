@@ -23,7 +23,7 @@ handles = [
     Line2D([0], [0], color='green', lw=1.8, ls='--'),
     Line2D([0], [0], color='red', lw=1.8, ls='--'),
 ]
-labels = ['True offset', 'True skew', 'Alg. 1 estimate', 'Upper bound', 'Lower bound']
+labels = ['True offset', 'True skew', 'Alg. 1 estimate', 'Upper envelope', 'Lower envelope']
 ax.legend(handles, labels, loc='center', ncol=5, frameon=False, fontsize=25,
           handlelength=1.5, columnspacing=2.2, handletextpad=0.8, borderpad=0.0)
 fig.savefig(os.path.join(FIG_SAVE_DIR, 'alg1_legend.png'), dpi=120,
