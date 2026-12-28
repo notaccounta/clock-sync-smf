@@ -83,50 +83,53 @@ def main():
 
     # (b) scale and weight
     fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=FIG_DPI)
-    ax.step(t, f['Uth'][sel] * 1e6, where='post', color='#2ca02c', lw=2.4)
-    ax.set_ylabel('$U_\\theta$ (µs)', color='#2ca02c')
-    ax.tick_params(axis='y', colors='#2ca02c')
+    ax.step(t, f['Uth'][sel] * 1e6, where='post', color='black', lw=2.4)
+    ax.set_ylabel('$U_\\theta$ (µs)', color='black')
+    ax.tick_params(axis='y', colors='black')
     ax2 = ax.twinx()
-    ax2.step(t, f['lam'][sel], where='post', color='#9467bd', lw=2.2)
-    ax2.set_ylabel('$\\lambda$', color='#9467bd')
+    ax2.step(t, f['lam'][sel], where='post', color='0.55', lw=2.2, ls='--')
+    ax2.set_ylabel('$\\lambda$', color='0.55')
     ax2.set_ylim(-0.05, 1.05)
-    ax2.tick_params(axis='y', colors='#9467bd')
+    ax2.tick_params(axis='y', colors='0.55')
     finish(ax, '$U_\\theta$ (µs)', '(b) Scale and weight')
-    ax.set_ylabel('$U_\\theta$ (µs)', color='#2ca02c')
-    ax.tick_params(axis='y', colors='#2ca02c')
+    ax.set_ylabel('$U_\\theta$ (µs)', color='black')
+    ax.tick_params(axis='y', colors='black')
     fig.subplots_adjust(right=0.86)
     save(fig, 'alg2_burst_b.png')
 
-    # (c) offset error
+    # (c) offset error: four representative series (the complete comparison,
+    # including Alg. 1 and the same-scale KF, is in Table III and Section 5.4).
     fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=FIG_DPI)
-    for key in ('mean', 'ols', 'alg1', 'alg2', 'r3srkf', 'kf_alg1'):
+    for key in ('mean', 'ols', 'r3srkf', 'alg2'):
         ax.plot(t, (f[f'{key}_off'][sel] - f['true_off'][sel]) * 1e6,
-                color=COLORS[key], lw=1.8)
+                color=COLORS[key], lw=1.9)
     finish(ax, 'Offset error (µs)', '(c) Offset error', xlabel=True)
     save(fig, 'alg2_burst_c.png')
 
-    # (d) skew error
+    # (d) skew error: only methods that estimate skew.
     fig, ax = plt.subplots(figsize=FIG_SIZE, dpi=FIG_DPI)
-    for key in ('ols', 'alg1', 'alg2', 'r3srkf', 'kf_alg1'):
+    for key in ('ols', 'r3srkf', 'alg2'):
         ax.plot(t, (f[f'{key}_sk'][sel] - f['true_sk'][sel]) * 1e6,
-                color=COLORS[key], lw=1.8)
+                color=COLORS[key], lw=1.9)
     finish(ax, 'Skew error (ppm)', '(d) Skew error', xlabel=True)
     save(fig, 'alg2_burst_d.png')
 
-    # Shared top legend: six methods and the two queue directions.
-    fig = plt.figure(figsize=(18, 1.9), dpi=FIG_DPI)
+    # Shared one-row legend, ordered as the series first appear:
+    # queue directions, then the four methods shown in panel (c).
+    fig = plt.figure(figsize=(18, 1.0), dpi=FIG_DPI)
     fig.patch.set_facecolor('white')
     axl = fig.add_axes([0, 0, 1, 1])
     axl.set_axis_off()
-    handles = [Line2D([0], [0], color=COLORS[k], lw=2.0)
-               for k in ('mean', 'ols', 'alg1', 'alg2', 'r3srkf', 'kf_alg1')]
-    labels = [LABELS[k] for k in ('mean', 'ols', 'alg1', 'alg2', 'r3srkf', 'kf_alg1')]
-    handles += [Line2D([0], [0], color='black', lw=2.0),
-                Line2D([0], [0], color='0.55', lw=2.0, ls='--')]
-    labels += ['Downlink extra', 'Uplink extra']
-    axl.legend(handles, labels, loc='center', ncol=4, frameon=False,
-               fontsize=30, handlelength=1.5, columnspacing=1.8,
-               handletextpad=0.6)
+    handles = [Line2D([0], [0], color='black', lw=2.2),
+               Line2D([0], [0], color='0.55', lw=2.2, ls='--'),
+               Line2D([0], [0], color=COLORS['mean'], lw=2.0),
+               Line2D([0], [0], color=COLORS['ols'], lw=2.0),
+               Line2D([0], [0], color=COLORS['r3srkf'], lw=2.0),
+               Line2D([0], [0], color=COLORS['alg2'], lw=2.0)]
+    labels = ['Downlink extra', 'Uplink extra', 'Mean', 'OLS', 'R3SRKF', 'Alg. 2']
+    axl.legend(handles, labels, loc='center', ncol=6, frameon=False,
+               fontsize=28, handlelength=1.3, columnspacing=1.2,
+               handletextpad=0.5)
     fig.savefig(os.path.join(FIG_SAVE_DIR, 'alg2_burst_legend.png'),
                 dpi=FIG_DPI, bbox_inches='tight', pad_inches=0.02,
                 facecolor='white', transparent=False)

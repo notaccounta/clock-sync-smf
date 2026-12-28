@@ -9,9 +9,11 @@
   四幅图用 V9 数据重画；图例由 `make_alg1_legend.py` 单独生成。
 - **Fig. 3**：由旧版 `alg2_*_diff` 跟踪图改为四面板突发机制图：
   (a) 额外单向时延；(b) \(U_\theta\) 与 \(\lambda\)；(c) 时偏误差；(d) 频偏误差。
-  四个面板为 `alg2_burst_a.png`–`alg2_burst_d.png`，顶部共享图例包含六种方法与
-  downlink/uplink extra；横轴缩放到 111–162 s（前三个突发）。数据来自
-  `run_burst_v9.py` 保存的 `results/burst_example.npz`（Gamma，seed 2000）。
+  四个面板为 `alg2_burst_a.png`–`alg2_burst_d.png`，顶部共享图例为一行，包含
+  downlink/uplink extra 与 Mean/OLS/R3SRKF/Alg. 2；横轴缩放到 111–162 s（前三个突发）。
+  为降低拥挤，(c) 显示 Mean/OLS/R3SRKF/Alg. 2，(d) 显示 OLS/R3SRKF/Alg. 2；完整比较见
+  Table III 和 5.4。数据来自 `run_burst_v9.py` 保存的 `results/burst_example.npz`
+  （Gamma，seed 2000）。
 - **Fig. 4**：由 KDE 平滑 CDF 改为阶梯经验 CDF，按 10 个 seed 合并（每类 900 点）；
   浅色线为逐 seed 曲线，竖向点线为 pooled P95。脚本 `main_cdf_v9.py`。
 - 评估区间为 111–200 s（90 个发布点）；SMF 在 \(t_k\) 更新后传播到
