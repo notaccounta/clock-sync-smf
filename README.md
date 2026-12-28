@@ -35,9 +35,11 @@ No external data, proprietary toolboxes or dedicated hardware are required.
 │   ├── run_ablation_v9.py       # same-scale KF ablation
 │   ├── run_sensitivity.py       # supplementary q_theta / baseline sweeps
 │   ├── verify_tables.py         # recompute all tables from the archived CSVs
+│   ├── benchmark_cost.py        # full-pipeline timing, two warm-up + ten timed runs
 │   └── figv7/                   # plotting scripts and figure seeds
 ├── data/                        # 40 packet streams (seeds 1000-1009, 32 Hz, 200 s)
-├── results/                     # per-seed CSVs, NPZ trajectories, figures_v9
+├── results/                     # per-seed CSVs, NPZ trajectories, figures_v9,
+│                                 # cost_benchmark.csv
 └── figures/                     # manuscript PNGs
 ```
 
@@ -76,6 +78,7 @@ python run_exp2_v9.py     # Table II/IV, NPZ, results/exp2_v9_runs.csv
 python run_burst_v9.py    # Table III, results/exp3_v9_burst.csv, burst_example.npz
 python run_ablation_v9.py # KF ablation, results/exp4_v9_ablation.csv
 python verify_tables.py   # print Tables I-IV and the ablation from CSVs
+python benchmark_cost.py  # full-pipeline timing, results/cost_benchmark.csv
 ```
 
 Figures:
@@ -127,6 +130,12 @@ is `results/exp1_alg1_coverage_summary.csv`.
 - Burst: 20 µs added to one direction for 5 s every 20 s (short), two 20 s
   bursts (long), both directions (symmetric), or a persistent downlink offset.
   Seeds 2000-2019, 20 seeds per law; no retuning.
+
+Timing protocol (`benchmark_cost.py`): complete 200 s pipeline, same Gamma
+records (seeds 1000-1002), one Python/NumPy process with
+`OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=1`; two warm-up runs and ten timed runs
+per method/seed. The manuscript reports medians and IQRs over the 30 timed
+runs.
 
 ## 6. V9 corrections relative to V8
 
